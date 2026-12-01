@@ -15,8 +15,56 @@ const State = {
   dashboardPriority: 'all'
 };
 
+/* ---------- Listas fixas e normalização ---------- */
+// Lista oficial de setores. Quem registra só escolhe: ninguém digita o setor à mão.
+// Para criar um setor novo, basta acrescentar o nome aqui.
+const SETORES = ['Administrativo', 'Contratos', 'Financeiro', 'Logística', 'Manutenção', 'Operações', 'Qualidade', 'RH', 'Segurança', 'TI'];
+const PRIORIDADES = ['Baixa', 'Normal', 'Alta', 'Urgente'];
+
+// Tira acentos, espaços sobrando e letras maiúsculas: "Administração " vira "administracao".
+function normalizarTexto(valor) {
+  return String(valor || '').trim().toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+}
+
+// Nomes antigos ou digitados errados que devem virar um setor da lista oficial.
+const SETORES_ALIAS = { administracao: 'Administrativo', adm: 'Administrativo' };
+
+// Devolve sempre o nome oficial do setor ("rh", "Rh" e "RH " viram "RH").
+// Se o nome não for conhecido, devolvemos o texto original para não perder informação.
+function normalizarSetor(valor) {
+  const chave = normalizarTexto(valor);
+  if (!chave) return '';
+  const oficial = SETORES.find(s => normalizarTexto(s) === chave);
+  return oficial || SETORES_ALIAS[chave] || String(valor).trim();
+}
+
+// Mesma ideia para a prioridade: "urgente", "URGENTE" e "Urgência" contam como "Urgente".
+// Foi isso que deixava o contador de urgentes zerado quando o texto vinha diferente no banco.
+function normalizarPrioridade(valor) {
+  const chave = normalizarTexto(valor);
+  if (!chave) return 'Normal';
+  if (chave.startsWith('urgen')) return 'Urgente';
+  return PRIORIDADES.find(p => normalizarTexto(p) === chave) || 'Normal';
+}
+
+// Preenche as caixas de escolha de setor (novo registro, edição e filtro da tabela).
+function preencherListasDeSetor(extras = []) {
+  const todos = [...SETORES, ...extras.filter(s => s && !SETORES.includes(s))];
+  const opcoes = todos.map(s => `<option value="${escapeHTML(s)}">${escapeHTML(s)}</option>`).join('');
+  const montar = (id, primeira) => {
+    const el = document.getElementById(id);
+    if (!el) return;
+    const atual = el.value;
+    el.innerHTML = `<option value="">${primeira}</option>${opcoes}`;
+    el.value = todos.includes(atual) ? atual : '';
+  };
+  montar('proto-setor', 'Selecione o setor');
+  montar('upd-setor', 'Selecione o setor');
+  montar('filter-setor', 'Todos os setores');
+}
+
 document.addEventListener('DOMContentLoaded', async () => {
-  [initCinematicIntro, initTheme, initMobileMenu, initModal, initUpdateModal, initLogin, initRegister, initNavigation, initForms, initFilters, initUsers]
+  [initCinematicIntro, preencherListasDeSetor, initProfileForm, initTheme, initMobileMenu, initModal, initUpdateModal, initLogin, initRegister, initNavigation, initForms, initFilters, initUsers]
     .forEach(fn => {
       try { fn(); } catch (e) { console.error('Erro em ' + fn.name + ':', e); }
     });
@@ -143,6 +191,7 @@ async function carregarDados() {
       (hist[h.registro_numero] = hist[h.registro_numero] || []).push({
         user: h.usuario_nome || '—',
         date: new Date(h.criado_em).toLocaleString('pt-BR'),
+        ts: new Date(h.criado_em).getTime(),
         changes: h.alteracoes || [],
         reason: h.motivo || ''
       });
@@ -159,13 +208,14 @@ async function carregarDados() {
     id: codigoProtocolo(r.numero, r.criado_em),
     title: r.titulo,
     funcionario: r.funcionario,
-    setor: r.setor,
+    setor: normalizarSetor(r.setor),
     tipo: r.tipo,
     data: r.data,
     inicio: (r.hora_inicio || '').slice(0, 5),
     fim: (r.hora_fim || '').slice(0, 5),
-    priority: r.prioridade,
+    priority: normalizarPrioridade(r.prioridade),
     desc: r.descricao || '',
+    authorId: r.autor_id || '',
     substituto: r.substituto_nome || '',
     substitutoTurno: r.substituto_turno || '',
     substituido: r.substituido_nome || '',
@@ -199,6 +249,8 @@ function openUpdateModal(id) {
   document.getElementById('upd-proto-id').textContent = `${p.id} • registrado por ${p.author} em ${p.date}`;
   document.getElementById('upd-title').value = p.title || '';
   document.getElementById('upd-funcionario').value = p.funcionario || '';
+  // Se o registro tiver um setor antigo fora da lista, ele aparece na caixa para o gestor corrigir.
+  preencherListasDeSetor(p.setor && !SETORES.includes(p.setor) ? [p.setor] : []);
   document.getElementById('upd-setor').value = p.setor || '';
   document.getElementById('upd-tipo').value = p.tipo || 'Apoio operacional';
   document.getElementById('upd-data').value = p.data || '';
@@ -401,7 +453,7 @@ function updateUserSession() {
 /* ---------- Telas, novo registro e filtros ---------- */
 // Mostramos a tela escolhida no menu e escondemos as outras.
 function showView(id) {
-  if (id === 'view-usuarios' && State.user.role !== 'gestor') return;
+  if ((id === 'view-usuarios' || id === 'view-historico') && State.user.role !== 'gestor') return;
   document.querySelectorAll('.navlink').forEach(l => l.classList.toggle('active', l.dataset.target === id));
   document.querySelectorAll('.view').forEach(v => v.classList.toggle('active', v.id === id));
   // Ao escolher uma tela no celular, liberamos novamente toda a área de leitura.
@@ -470,11 +522,11 @@ function initForms() {
 
 // Os filtros ajudam a encontrar uma atividade sem procurar linha por linha.
 function initFilters() {
-  ['filter-search', 'filter-func', 'filter-setor'].forEach(id => {
+  ['filter-search', 'filter-func'].forEach(id => {
     const el = document.getElementById(id);
     if (el) el.addEventListener('input', renderProtocolsTable);
   });
-  ['filter-tipo', 'filter-inicio', 'filter-fim'].forEach(id => {
+  ['filter-setor', 'filter-tipo', 'filter-inicio', 'filter-fim'].forEach(id => {
     const el = document.getElementById(id);
     if (el) el.addEventListener('change', renderProtocolsTable);
   });
@@ -513,6 +565,7 @@ function renderApp() {
   renderReports();
   renderProfile();
   renderUsers();
+  renderHistoryView();
 }
 
 // Um único recorte alimenta todos os elementos do painel para evitar números divergentes.
@@ -538,7 +591,10 @@ function renderDashboard() {
 function syncDashboardFilters() {
   const select = document.getElementById('dashboard-sector');
   if (!select) return;
-  const sectors = [...new Set(State.protocols.map(protocol => protocol.setor).filter(Boolean))].sort();
+  // Mostramos a lista oficial (sem duplicados) e, se existir algum setor antigo fora da lista, ele também aparece.
+  const extras = State.protocols.map(protocol => protocol.setor).filter(s => s && !SETORES.includes(s));
+  const sectors = [...SETORES, ...new Set(extras)];
+  preencherListasDeSetor([...new Set(extras)]);
   const current = sectors.includes(State.dashboardSector) ? State.dashboardSector : 'all';
   select.innerHTML = '<option value="all">Todos os setores</option>' + sectors.map(sector => `<option value="${escapeHTML(sector)}">${escapeHTML(sector)}</option>`).join('');
   select.value = current;
@@ -740,7 +796,7 @@ function renderProtocolsTable() {
   const val = id => (document.getElementById(id) || {}).value || '';
   const searchTerm = val('filter-search').toLowerCase();
   const func = val('filter-func').toLowerCase();
-  const setor = val('filter-setor').toLowerCase();
+  const setor = val('filter-setor');
   const tipo = val('filter-tipo');
   const de = val('filter-inicio');
   const ate = val('filter-fim');
@@ -748,7 +804,7 @@ function renderProtocolsTable() {
   const filtered = State.protocols.filter(p =>
     (p.title.toLowerCase().includes(searchTerm) || p.id.toLowerCase().includes(searchTerm)) &&
     (func === '' || (p.funcionario || '').toLowerCase().includes(func)) &&
-    (setor === '' || (p.setor || '').toLowerCase().includes(setor)) &&
+    (setor === '' || p.setor === setor) &&
     (tipo === '' || p.tipo === tipo) &&
     (!de || (p.data && p.data >= de)) &&
     (!ate || (p.data && p.data <= ate))
@@ -852,7 +908,8 @@ function renderProfile() {
   const u = State.user;
   if (!u.email || !document.getElementById('prof-name')) return;
   const set = (id, v) => { document.getElementById(id).textContent = v; };
-  const meus = State.protocols.filter(p => p.author === u.name);
+  // Comparamos pelo código da pessoa (e não pelo nome) para o histórico continuar dela se ela mudar o nome.
+  const meus = State.protocols.filter(p => (p.authorId ? p.authorId === u.id : p.author === u.name));
   const iniciais = u.name.split(' ').filter(Boolean).slice(0, 2).map(s => s[0].toUpperCase()).join('');
 
   set('prof-avatar', iniciais || '?');
@@ -862,6 +919,10 @@ function renderProfile() {
   set('prof-email2', u.email);
   set('prof-role', u.role === 'gestor' ? 'Gestor' : 'Analista');
   set('prof-since', u.createdAt || '—');
+  const campoNome = document.getElementById('prof-edit-name');
+  if (campoNome && document.activeElement !== campoNome) campoNome.value = u.name;
+  const campoEmail = document.getElementById('prof-edit-email');
+  if (campoEmail) campoEmail.value = u.email;
   set('prof-count', meus.length);
   set('prof-last', meus.length ? meus[0].date : '—');
 
@@ -874,6 +935,64 @@ function renderProfile() {
           <td>${formatarData(p.data)}</td>
         </tr>`).join('')
     : '<tr><td colspan="3" class="empty">Você ainda não fez nenhum registro.</td></tr>';
+}
+
+
+/* ---------- Editar o próprio perfil ---------- */
+// A pessoa pode mudar o próprio nome e a própria senha. O e-mail e o tipo de acesso
+// (analista ou gestor) continuam sob controle do gestor.
+function initProfileForm() {
+  const form = document.getElementById('profile-form');
+  if (!form) return;
+  form.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    if (!State.user.id) return;
+    const nome = document.getElementById('prof-edit-name').value.trim();
+    const senha = document.getElementById('prof-edit-pass').value;
+    const senha2 = document.getElementById('prof-edit-pass2').value;
+
+    if (nome.length < 3) { showToast('Digite seu nome completo.'); return; }
+    if (senha && senha.length < 6) { showToast('A senha precisa ter no mínimo 6 caracteres.'); return; }
+    if (senha !== senha2) { showToast('As duas senhas precisam ser iguais.'); return; }
+
+    // 1) Nome: só a linha da própria pessoa pode ser alterada.
+    if (nome !== State.user.name) {
+      const { error } = await sb.from('perfis').update({ nome }).eq('id', State.user.id);
+      if (error) { console.error(error); showToast('Não foi possível salvar o nome.'); return; }
+      State.user.name = nome;
+    }
+    // 2) Senha (opcional): quem confere e guarda a senha é o Supabase.
+    if (senha) {
+      const { error } = await sb.auth.updateUser({ password: senha });
+      if (error) { console.error(error); showToast('O nome foi salvo, mas não foi possível trocar a senha.'); return; }
+    }
+    form.reset();
+    document.getElementById('sidebar-user-name').textContent = State.user.name;
+    await carregarDados();
+    renderApp();
+    showToast('Perfil atualizado com sucesso.');
+  });
+}
+
+/* ---------- Histórico de alterações (somente gestor) ---------- */
+// Junta o histórico de todos os registros numa só lista, da alteração mais recente para a mais antiga.
+function renderHistoryView() {
+  const tbody = document.querySelector('#history-table tbody');
+  if (!tbody) return;
+  if (State.user.role !== 'gestor') { tbody.innerHTML = ''; return; }
+  const linhas = [];
+  State.protocols.forEach(p => (p.history || []).forEach(h => linhas.push({ p, h })));
+  linhas.sort((a, b) => (b.h.ts || 0) - (a.h.ts || 0));
+  tbody.innerHTML = linhas.length
+    ? linhas.map(({ p, h }) => `
+        <tr>
+          <td>${escapeHTML(h.date)}</td>
+          <td><span class="protocolo">${escapeHTML(p.id)}</span><br><small>${escapeHTML(p.title)}</small></td>
+          <td>${escapeHTML(h.user)}</td>
+          <td>${(h.changes || []).map(c => `<div>${escapeHTML(c)}</div>`).join('')}</td>
+          <td>${escapeHTML(h.reason || '—')}</td>
+        </tr>`).join('')
+    : '<tr><td colspan="5" class="empty">Nenhuma alteração registrada até agora.</td></tr>';
 }
 
 /* ---------- Administração de usuários ---------- */
@@ -1117,12 +1236,12 @@ function usarDadosDemonstrativosLocais(registros) {
     id: `SIG-DEMO-${String(indice + 1).padStart(3, '0')}`,
     title: r.titulo,
     funcionario: r.funcionario,
-    setor: r.setor,
+    setor: normalizarSetor(r.setor),
     tipo: r.tipo,
     data: r.data,
     inicio: r.hora_inicio,
     fim: r.hora_fim,
-    priority: r.prioridade,
+    priority: normalizarPrioridade(r.prioridade),
     desc: r.descricao,
     substituto: r.substituto_nome || '',
     substitutoTurno: r.substituto_turno || '',
