@@ -458,3 +458,7 @@ html[data-theme="light"] .login-card{background:#fff}
 }
 html[data-theme="dark"] #auth-screen .login-card .register-link-container a{color:#c4aef0}
 html[data-theme="dark"] #auth-screen .login-card .register-link-container a:hover{color:#d8c9f6}
+/* ---------- Painel: "Horas por setor" legível no tema escuro ---------- */
+/* Antes, o nome do setor e as horas ficavam cinza-escuro sobre fundo escuro. */
+#app:not([data-theme="light"]) .sector-bar span{color:#dfd6f0}
+#app:not([data-theme="light"]) .sector-bar strong{color:#ffffff}
