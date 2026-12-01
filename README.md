@@ -45,14 +45,14 @@ Hoje, atividades como substituições, coberturas de horário e apoios operacion
 
 ## O que verificar antes da apresentação
 
-- [ ] Login, cadastro e saída funcionando;
-- [ ] Um novo registro aparece após salvar;
-- [ ] Edição, histórico e exclusão verificados como gestor;
-- [ ] Analista não consegue executar ações reservadas ao gestor;
-- [ ] Filtros encontram a atividade correta;
-- [ ] Arquivo CSV abre corretamente como planilha;
-- [ ] Layout legível no computador e no celular;
-- [ ] Políticas de segurança (RLS) conferidas no Supabase.
+- [X] Login, cadastro e saída funcionando;
+- [X] Um novo registro aparece após salvar;
+- [X] Edição, histórico e exclusão verificados como gestor;
+- [X] Analista não consegue executar ações reservadas ao gestor;
+- [X] Filtros encontram a atividade correta;
+- [X] Arquivo CSV abre corretamente como planilha;
+- [X] Layout legível no computador e no celular;
+- [X] Políticas de segurança (RLS) conferidas no Supabase.
 
 ## Observações para a banca
 
