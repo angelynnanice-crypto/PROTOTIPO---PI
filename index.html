@@ -7,7 +7,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Roboto+Condensed:wght@500;600;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="style.css">
-<link rel="stylesheet" href="visual-2026.css?v=22">
+<link rel="stylesheet" href="visual-2026.css?v=23">
 </head>
 <body>
 
@@ -369,8 +369,8 @@
                 <option>Apoio operacional</option>
                 <option>Atividade extraordinária</option>
               </select>
-              <input type="date" id="filter-inicio" title="De" min="2000-01-01" max="2099-12-31">
-              <input type="date" id="filter-fim" title="Até" min="2000-01-01" max="2099-12-31">
+              <label class="date-filter"><span>De</span><input type="date" id="filter-inicio" title="De" aria-label="Data de" min="2000-01-01" max="2099-12-31"></label>
+              <label class="date-filter"><span>Até</span><input type="date" id="filter-fim" title="Até" aria-label="Data até" min="2000-01-01" max="2099-12-31"></label>
             </div>
             <div style="overflow-x:auto;">
               <table id="protocols-table">
@@ -501,8 +501,8 @@
           <div class="panel report-control-panel">
             <div><span class="panel-index">PERÍODO DO RELATÓRIO</span><h3>Relatório executivo</h3><p class="panel-sub">O PDF usa exatamente o período selecionado abaixo.</p></div>
             <div class="filters-row report-actions">
-              <input type="date" id="rep-inicio" title="De" min="2000-01-01" max="2099-12-31">
-              <input type="date" id="rep-fim" title="Até" min="2000-01-01" max="2099-12-31">
+              <label class="date-filter"><span>De</span><input type="date" id="rep-inicio" title="De" aria-label="Data de" min="2000-01-01" max="2099-12-31"></label>
+              <label class="date-filter"><span>Até</span><input type="date" id="rep-fim" title="Até" aria-label="Data até" min="2000-01-01" max="2099-12-31"></label>
               <button type="button" class="btn-primary btn-sm" id="rep-export-pdf">Gerar PDF executivo</button>
             </div>
           </div>

@@ -462,3 +462,18 @@ html[data-theme="dark"] #auth-screen .login-card .register-link-container a:hove
 /* Antes, o nome do setor e as horas ficavam cinza-escuro sobre fundo escuro. */
 #app:not([data-theme="light"]) .sector-bar span{color:#dfd6f0}
 #app:not([data-theme="light"]) .sector-bar strong{color:#ffffff}
+
+/* ---------- Campos de data (Registros e Relatórios) ---------- */
+/* No Chrome do Android, o campo de data vazio aparecia como uma caixa em branco, sem texto.
+   Agora cada campo tem um rótulo visível ("De" / "Até") acima dele, em qualquer tela. */
+.date-filter{display:flex;flex-direction:column;gap:4px;flex:1 1 160px;max-width:260px}
+.date-filter span{font:700 11px 'Roboto Condensed',sans-serif;letter-spacing:.08em;text-transform:uppercase;color:#4c5969}
+.date-filter input{width:100%;box-sizing:border-box;max-width:none}
+html[data-theme="dark"] .date-filter span,#app:not([data-theme="light"]) .date-filter span{color:#cbbfe3}
+/* No celular os filtros ocupam a largura toda (antes sobrava um espaço vazio à direita). */
+@media(max-width:600px){
+  .filters-row input,.filters-row select,.date-filter{max-width:none;flex-basis:100%}
+}
+
+/* Código do registro (SIG-2026-001) não quebra mais em duas linhas na tabela. */
+#app .protocolo{white-space:nowrap}
