@@ -601,23 +601,57 @@ function syncDashboardFilters() {
   State.dashboardSector = current;
 }
 
+// Descobre o intervalo de datas (início e fim) do período escolhido no painel.
+// Períodos que olham para trás: "7", "30" e "90" (hoje e os dias anteriores).
+// Períodos que olham para frente: "next7" e "next30" (hoje e os dias seguintes).
+// "both" mostra 30 dias para trás e 30 dias para frente.
+// "all" mostra tudo, inclusive datas futuras (aqui devolvemos null = sem limite).
+function getIntervaloPainel(previous = false) {
+  const periodo = State.dashboardPeriod;
+  if (periodo === 'all') return null;
+
+  const hojeInicio = new Date();
+  hojeInicio.setHours(0, 0, 0, 0);
+  const somarDias = (data, dias) => {
+    const nova = new Date(data);
+    nova.setDate(nova.getDate() + dias);
+    return nova;
+  };
+  const fimDoDia = data => {
+    const nova = new Date(data);
+    nova.setHours(23, 59, 59, 999);
+    return nova;
+  };
+
+  let inicio, fim, dias;
+  if (periodo === 'next7' || periodo === 'next30') {
+    dias = periodo === 'next7' ? 7 : 30;
+    inicio = hojeInicio;                          // começa hoje
+    fim = fimDoDia(somarDias(hojeInicio, dias - 1)); // termina daqui a N-1 dias
+    // Para comparar, usamos os N dias anteriores a hoje.
+    if (previous) { fim = new Date(inicio.getTime() - 1); inicio = somarDias(inicio, -dias); }
+  } else if (periodo === 'both') {
+    dias = 61;
+    inicio = somarDias(hojeInicio, -30);
+    fim = fimDoDia(somarDias(hojeInicio, 30));
+    if (previous) { fim = new Date(inicio.getTime() - 1); inicio = somarDias(inicio, -dias); }
+  } else {
+    dias = Number(periodo) || 30;
+    fim = fimDoDia(hojeInicio);                   // termina hoje
+    inicio = somarDias(hojeInicio, -(dias - 1));
+    if (previous) { fim = new Date(inicio.getTime() - 1); inicio = somarDias(inicio, -dias); }
+  }
+  return { inicio, fim };
+}
+
 // Separamos o período atual e o anterior para que os indicadores tragam contexto.
 function getDashboardProtocols(previous = false) {
+  const intervalo = getIntervaloPainel(previous);
   if (State.dashboardPeriod === 'all') return previous ? [] : State.protocols;
-  const days = Number(State.dashboardPeriod) || 30;
-  const end = new Date();
-  end.setHours(23, 59, 59, 999);
-  const currentStart = new Date(end);
-  currentStart.setDate(currentStart.getDate() - days + 1);
-  currentStart.setHours(0, 0, 0, 0);
-  const previousStart = new Date(currentStart);
-  previousStart.setDate(previousStart.getDate() - days);
-  const start = previous ? previousStart : currentStart;
-  const finish = previous ? new Date(currentStart.getTime() - 1) : end;
   return State.protocols.filter(protocol => {
     if (!protocol.data) return false;
     const date = new Date(`${protocol.data}T00:00:00`);
-    return date >= start && date <= finish;
+    return date >= intervalo.inicio && date <= intervalo.fim;
   });
 }
 
@@ -662,12 +696,16 @@ function renderOperationalPanels(protocols = getDashboardRecords()) {
   const attention = document.getElementById('attention-list');
   if (!weekly || !donut || !legend || !sectors || !attention) return;
 
-  // O gráfico combina volume e horas reais dos últimos sete dias.
+  // O gráfico combina volume e horas reais de sete dias.
+  // Nos períodos "Próximos", ele mostra hoje e os 6 dias seguintes; nos demais, os últimos sete dias.
+  const olhaParaFrente = State.dashboardPeriod === 'next7' || State.dashboardPeriod === 'next30';
+  const rotuloGrafico = document.getElementById('weekly-chart-label');
+  if (rotuloGrafico) rotuloGrafico.textContent = olhaParaFrente ? '01 • PRÓXIMOS 7 DIAS' : '01 • ÚLTIMOS 7 DIAS';
   const hoje = new Date();
   hoje.setHours(0, 0, 0, 0);
   const dias = Array.from({ length: 7 }, (_, indice) => {
     const data = new Date(hoje);
-    data.setDate(hoje.getDate() - (6 - indice));
+    data.setDate(hoje.getDate() + (olhaParaFrente ? indice : indice - 6));
     const iso = `${data.getFullYear()}-${String(data.getMonth() + 1).padStart(2, '0')}-${String(data.getDate()).padStart(2, '0')}`;
     const registros = protocols.filter(p => p.data === iso);
     const horas = registros.reduce((total, p) => {
