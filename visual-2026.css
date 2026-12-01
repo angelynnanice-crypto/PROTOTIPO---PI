@@ -466,14 +466,27 @@ html[data-theme="dark"] #auth-screen .login-card .register-link-container a:hove
 /* ---------- Campos de data (Registros e Relatórios) ---------- */
 /* No Chrome do Android, o campo de data vazio aparecia como uma caixa em branco, sem texto.
    Agora cada campo tem um rótulo visível ("De" / "Até") acima dele, em qualquer tela. */
-.date-filter{display:flex;flex-direction:column;gap:4px;flex:1 1 160px;max-width:260px}
+.date-filter{display:flex;flex-direction:column;gap:4px;flex:0 1 170px;max-width:260px}
 .date-filter span{font:700 11px 'Roboto Condensed',sans-serif;letter-spacing:.08em;text-transform:uppercase;color:#4c5969}
 .date-filter input{width:100%;box-sizing:border-box;max-width:none}
+/* O campo de data não pode esticar na altura (a regra geral dos filtros dava flex-grow a ele). */
+.filters-row .date-filter input{flex:0 0 auto;height:46px}
+/* Nos Relatórios, os campos e o botão ficam alinhados pela base, numa linha só. */
+.report-actions{align-items:flex-end}
+.report-actions .btn,.report-actions button{align-self:flex-end}
 html[data-theme="dark"] .date-filter span,#app:not([data-theme="light"]) .date-filter span{color:#cbbfe3}
 /* No celular os filtros ocupam a largura toda (antes sobrava um espaço vazio à direita). */
 @media(max-width:600px){
   .filters-row input,.filters-row select,.date-filter{max-width:none;flex-basis:100%}
+  .filters-row .date-filter input{flex:0 0 auto}
 }
 
 /* Código do registro (SIG-2026-001) não quebra mais em duas linhas na tabela. */
 #app .protocolo{white-space:nowrap}
+
+/* ---------- Tema escuro: Meu Perfil e Usuários legíveis ---------- */
+/* Antes, os textos usavam as cores do tema claro (roxo escuro sobre fundo escuro). */
+#app:not([data-theme="light"]) #view-perfil div>span{color:#b9aed1}
+#app:not([data-theme="light"]) #view-perfil div>strong{color:#f1eaff}
+#app:not([data-theme="light"]) #view-usuarios .role-tag.gestor{color:#e3d6ff;background:rgba(167,125,230,.25)}
+#app:not([data-theme="light"]) #view-usuarios td>span:not([class]){color:#b9aed1}
